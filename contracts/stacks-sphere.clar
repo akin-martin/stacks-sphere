@@ -112,3 +112,126 @@
     completed-batch-cycles: uint,
   }
 )
+
+;; Comprehensive user engagement analytics
+(define-map EngagementMetrics
+  principal
+  {
+    latest-interaction: uint,
+    session-count: uint,
+    lifetime-operations: uint,
+    most-recent-activity: uint,
+  }
+)
+
+;; Decentralized social graph management
+(define-map SocialConnections
+  {
+    initiator: principal,
+    target: principal,
+  }
+  { connection-state: uint }
+)
+
+;; Advanced user safety and blocking mechanisms
+(define-map SecurityBlacklist
+  {
+    protecting-user: principal,
+    blocked-participant: principal,
+  }
+  { block-creation-time: uint }
+)
+
+;; INTELLIGENT UTILITIES   
+
+;; Advanced rate limiting with intelligent auto-reset functionality
+;; Protects network integrity while maintaining optimal user experience
+(define-private (evaluate-throttle-status
+    (participant principal)
+    (operation-category uint)
+  )
+  (let (
+      (throttle-record (default-to {
+        accumulated-daily-actions: u0,
+        connection-requests-sent: u0,
+        content-broadcasts-made: u0,
+        last-throttle-reset: stacks-block-height,
+      }
+        (map-get? ThrottleRegistry participant)
+      ))
+      (current-block stacks-block-height)
+      (time-elapsed (- current-block (get last-throttle-reset throttle-record)))
+      (reset-required (> time-elapsed THROTTLE_WINDOW_DURATION))
+    )
+    (if reset-required
+      ;; Intelligent throttle reset with fresh quota allocation
+      (begin
+        (map-set ThrottleRegistry participant {
+          accumulated-daily-actions: u1,
+          connection-requests-sent: (if (is-eq operation-category u1)
+            u1
+            u0
+          ),
+          content-broadcasts-made: (if (is-eq operation-category u2)
+            u1
+            u0
+          ),
+          last-throttle-reset: current-block,
+        })
+        true
+      )
+      ;; Validate against current quotas
+      (and
+        (< (get accumulated-daily-actions throttle-record) DAILY_ACTION_QUOTA)
+        (or
+          (not (is-eq operation-category u1))
+          (< (get connection-requests-sent throttle-record)
+            DAILY_CONNECTION_REQUESTS
+          )
+        )
+        (or
+          (not (is-eq operation-category u2))
+          (< (get content-broadcasts-made throttle-record) DAILY_CONTENT_UPDATES)
+        )
+      )
+    )
+  )
+)
+
+;; Atomic throttle counter updates for successful operations
+(define-private (increment-throttle-counters
+    (participant principal)
+    (operation-category uint)
+  )
+  (let ((throttle-state (unwrap-panic (map-get? ThrottleRegistry participant))))
+    (map-set ThrottleRegistry participant
+      (merge throttle-state {
+        accumulated-daily-actions: (+ (get accumulated-daily-actions throttle-state) u1),
+        connection-requests-sent: (+ (get connection-requests-sent throttle-state)
+          (if (is-eq operation-category u1)
+            u1
+            u0
+          )),
+        content-broadcasts-made: (+ (get content-broadcasts-made throttle-state)
+          (if (is-eq operation-category u2)
+            u1
+            u0
+          )),
+      })
+    )
+  )
+)
+
+;; Real-time engagement tracking for network analytics
+(define-private (record-participant-activity (participant principal))
+  (let (
+      (current-block stacks-block-height)
+      (engagement-data (default-to {
+        latest-interaction: current-block,
+        session-count: u0,
+        lifetime-operations: u0,
+        most-recent-activity: current-block,
+      }
+        (map-get? EngagementMetrics participant)
+      ))
+    )
