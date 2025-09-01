@@ -360,3 +360,154 @@
     )
   )
 )
+
+;; Manual batch configuration for advanced users seeking custom optimization
+(define-public (configure-batch-parameters (desired-capacity uint))
+  (let (
+      (caller tx-sender)
+      (optimization-state (unwrap-panic (map-get? BatchOptimization caller)))
+    )
+    (asserts! (verify-account-accessibility caller) ERR_ACCOUNT_SUSPENDED)
+    (asserts!
+      (and
+        (>= desired-capacity MINIMUM_BATCH_THRESHOLD)
+        (<= desired-capacity MAXIMUM_BATCH_CAPACITY)
+      )
+      ERR_MALFORMED_REQUEST
+    )
+
+    (map-set BatchOptimization caller
+      (merge optimization-state { optimized-batch-capacity: desired-capacity })
+    )
+
+    (print {
+      event: "batch-configuration-updated",
+      participant: caller,
+      new-capacity: desired-capacity,
+      block-height: stacks-block-height,
+    })
+    (ok true)
+  )
+)
+
+;; SOVEREIGNTY & PRIVACY ENGINE  
+
+;; Comprehensive privacy sovereignty control system
+;; Enables users to maintain complete control over their digital presence
+(define-public (configure-privacy-sovereignty
+    (enable-connection-discovery bool)
+    (enable-activity-broadcasting bool)
+    (enable-metadata-sharing bool)
+    (enable-presence-tracking bool)
+    (enable-avatar-visibility bool)
+    (activate-encryption-layer bool)
+  )
+  (let ((caller tx-sender))
+    (asserts! (verify-account-accessibility caller) ERR_ACCOUNT_SUSPENDED)
+    (asserts! (evaluate-throttle-status caller u2) ERR_THROTTLE_EXCEEDED)
+
+    (map-set PrivacyConfiguration caller {
+      connections-discoverable: enable-connection-discovery,
+      activity-status-public: enable-activity-broadcasting,
+      profile-metadata-visible: enable-metadata-sharing,
+      online-presence-trackable: enable-presence-tracking,
+      avatar-publicly-viewable: enable-avatar-visibility,
+      end-to-end-encryption-active: activate-encryption-layer,
+      last-privacy-update: stacks-block-height,
+    })
+
+    (increment-throttle-counters caller u2)
+    (record-participant-activity caller)
+
+    (print {
+      event: "privacy-sovereignty-configured",
+      participant: caller,
+      encryption-enabled: activate-encryption-layer,
+      timestamp: stacks-block-height,
+    })
+    (ok true)
+  )
+)
+
+;; IDENTITY MANAGEMENT CORE 
+
+;; Advanced user profile management with atomic updates
+;; Maintains data integrity while enabling flexible identity expression
+(define-public (update-sovereign-identity
+    (updated-name (optional (string-ascii 64)))
+    (updated-metadata (optional (string-utf8 256)))
+    (updated-encryption-key (optional (buff 32)))
+    (updated-avatar-uri (optional (string-utf8 256)))
+  )
+  (let (
+      (caller tx-sender)
+      (current-profile (unwrap-panic (map-get? NetworkParticipants caller)))
+    )
+    (asserts! (verify-account-accessibility caller) ERR_ACCOUNT_SUSPENDED)
+    (asserts! (evaluate-throttle-status caller u2) ERR_THROTTLE_EXCEEDED)
+
+    ;; Atomic profile update with selective field modification
+    (map-set NetworkParticipants caller
+      (merge current-profile {
+        display-name: (default-to (get display-name current-profile) updated-name),
+        extended-metadata: (if (is-some updated-metadata)
+          updated-metadata
+          (get extended-metadata current-profile)
+        ),
+        identity-encryption-key: (if (is-some updated-encryption-key)
+          updated-encryption-key
+          (get identity-encryption-key current-profile)
+        ),
+        avatar-content-uri: (if (is-some updated-avatar-uri)
+          updated-avatar-uri
+          (get avatar-content-uri current-profile)
+        ),
+      })
+    )
+
+    (increment-throttle-counters caller u2)
+    (record-participant-activity caller)
+
+    (print {
+      event: "sovereign-identity-updated",
+      participant: caller,
+      has-encryption: (is-some updated-encryption-key),
+      block-height: stacks-block-height,
+    })
+    (ok true)
+  )
+)
+
+;; ENGAGEMENT ANALYTICS SYSTEM
+
+;; Secure session tracking with privacy-preserving analytics
+;; Enables network insights without compromising user sovereignty
+(define-public (initialize-user-session)
+  (let (
+      (caller tx-sender)
+      (engagement-history (default-to {
+        latest-interaction: stacks-block-height,
+        session-count: u0,
+        lifetime-operations: u0,
+        most-recent-activity: stacks-block-height,
+      }
+        (map-get? EngagementMetrics caller)
+      ))
+    )
+    ;; Increment session counter and update timestamps
+    (map-set EngagementMetrics caller
+      (merge engagement-history {
+        latest-interaction: stacks-block-height,
+        session-count: (+ (get session-count engagement-history) u1),
+      })
+    )
+
+    (print {
+      event: "session-initialized",
+      participant: caller,
+      session-number: (+ (get session-count engagement-history) u1),
+      blockchain-height: stacks-block-height,
+    })
+    (ok true)
+  )
+)
